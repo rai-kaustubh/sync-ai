@@ -56,7 +56,7 @@ back. If a migration itself was bad, write a new corrective migration. For risky
 ## Deploy on Render (Docker) + Neon
 `render.yaml` is a blueprint. In Render: **New > Blueprint**, pick this repo/branch, and when prompted enter two secrets
 (they are never in git): `DATABASE_URL` = Neon **pooled** URL, `DATABASE_URL_DIRECT` = Neon **direct** URL.
-Each release runs `python -m app.migrate` at container start (direct URL; the free plan has no pre-deploy command); the health check is `/readyz`, so a release
+Each release runs `python -m app.migrate` at container start via `scripts/start.sh` when `RUN_MIGRATIONS=1` (direct URL; the free plan has no pre-deploy command); the health check is `/readyz`, so a release
 that cannot reach the DB or has pending migrations never takes traffic and the previous one keeps serving.
 Seed credentials once from your machine against the same Neon branch (`scripts/seed_credentials.py`), then
 `python scripts/smoke.py --base-url https://<service>.onrender.com --env .env.neon-prod`.
