@@ -7,8 +7,9 @@ services:
     branch: draft-1
     # Failing readiness (DB down / migrations pending) keeps the previous release serving traffic.
     healthCheckPath: /readyz
-    # Migrations run before each release goes live, over the DIRECT Neon endpoint.
-    preDeployCommand: python -m app.migrate
+    # Free plan has no pre-deploy command, so migrate (DIRECT Neon endpoint, idempotent, locked) at container start.
+    # If it fails the container exits, the health check fails, and the previous release keeps serving.
+    dockerCommand: sh -c "python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log"
     envVars:
       - key: DATABASE_URL          # pooled Neon URL (host contains -pooler)
         sync: false
