@@ -53,7 +53,16 @@ the previous image (the schema is backward compatible with it); data already ing
 back. If a migration itself was bad, write a new corrective migration. For risky ones, rehearse first on a Neon branch
 (below). If the feed keeps delivering during an outage the app returns `503` and the feed retries with the same event_id.
 
-## Neon deploy + migration rehearsal (needs your Neon/hosting account)
+## Deploy on Render (Docker) + Neon
+`render.yaml` is a blueprint. In Render: **New > Blueprint**, pick this repo/branch, and when prompted enter two secrets
+(they are never in git): `DATABASE_URL` = Neon **pooled** URL, `DATABASE_URL_DIRECT` = Neon **direct** URL.
+Each release runs `python -m app.migrate` as a pre-deploy command (direct URL); the health check is `/readyz`, so a release
+that cannot reach the DB or has pending migrations never takes traffic and the previous one keeps serving.
+Seed credentials once from your machine against the same Neon branch (`scripts/seed_credentials.py`), then
+`python scripts/smoke.py --base-url https://<service>.onrender.com --env .env.neon-prod`.
+Free instances sleep after idle: the first request can take ~1 minute (Neon also cold-starts).
+
+## Neon migration rehearsal (done on branch `rehearsal`, then production)
 ```bash
 neonctl branches create --name rehearsal              # copy-on-write branch of prod
 DATABASE_URL_DIRECT=<branch direct url> python -m app.migrate   # rehearse new migrations

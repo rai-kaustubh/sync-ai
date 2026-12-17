@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sync-ai-feed
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    branch: draft-1
+    # Failing readiness (DB down / migrations pending) keeps the previous release serving traffic.
+    healthCheckPath: /readyz
+    # Migrations run before each release goes live, over the DIRECT Neon endpoint.
+    preDeployCommand: python -m app.migrate
+    envVars:
+      - key: DATABASE_URL          # pooled Neon URL (host contains -pooler)
+        sync: false
+      - key: DATABASE_URL_DIRECT   # direct Neon URL (DATABASE_URL_UNPOOLED in .env.local)
+        sync: false
