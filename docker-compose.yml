@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sync
+      POSTGRES_PASSWORD: sync
+      POSTGRES_DB: sync
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sync -d sync"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - ./scripts/init_test_db.sql:/docker-entrypoint-initdb.d/init_test_db.sql:ro
+
+  migrate:
+    build: .
+    command: python -m app.migrate
+    environment:
+      DATABASE_URL: postgresql://sync:sync@db:5432/sync
+    depends_on:
+      db: {condition: service_healthy}
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://sync:sync@db:5432/sync
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
