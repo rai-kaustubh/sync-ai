@@ -62,16 +62,27 @@ Seed credentials once from your machine against the same Neon branch (`scripts/s
 `python scripts/smoke.py --base-url https://<service>.onrender.com --env .env.neon-prod`.
 Free instances sleep after idle: the first request can take ~1 minute (Neon also cold-starts).
 
-## Neon migration rehearsal (done on branch `rehearsal`, then production)
+## Live demo
+Service: https://sync-ai-feed.onrender.com (Render free plan, Docker) backed by Neon project `synq-ai-neon`, branch `production`.
+Demo tokens are shared privately (never in this repo). First request after idle can take ~1 minute.
 ```bash
-neonctl branches create --name rehearsal              # copy-on-write branch of prod
-DATABASE_URL_DIRECT=<branch direct url> python -m app.migrate   # rehearse new migrations
-DATABASE_URL=<branch pooled url> python scripts/smoke.py ...    # then delete the branch
-# deploy: build image, set DATABASE_URL (pooled) + run `python -m app.migrate` with the direct URL, then
-python scripts/smoke.py --base-url https://<service>   # readyz + authenticated answer read from Neon
+curl https://sync-ai-feed.onrender.com/readyz
+export TOKEN=<alder_finance token>
+curl -s -X POST https://sync-ai-feed.onrender.com/answers -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"supplier":"Kite Bearings","question":"What are the payment terms?"}'
+python scripts/replay.py --base-url https://sync-ai-feed.onrender.com --env <tokens file>   # idempotent: re-sends return "retry"
 ```
-Fallback if the demo is offline: `docker compose up --build` and the commands above run the same stack locally.
+**Fallback if the demo is offline:** `docker compose up -d db && python -m app.migrate && python scripts/seed_credentials.py`,
+then run the app and `scripts/replay.py` against `http://localhost:8000` (see "Run locally"); results are identical.
+
+## Neon migration rehearsal (evidence)
+1. `neon checkout rehearsal --create` made a copy-on-write branch of production (auto-expires after 7 days).
+2. On that branch: `python -m app.migrate` over the **direct** URL applied `0001_init.sql`; a second run printed
+   `nothing to apply`. Seeded 6 credentials, ran the app over the **pooled** URL, replayed `events.jsonl`, and `scripts/smoke.py` passed.
+3. Same steps on `production`; then the Render deploy. Replay on production returned: applied, applied, applied, stale, retry,
+   duplicate_revision, applied, applied, stale, applied, applied, 409 (intentional, last Alder event).
+Not run on Neon: the pytest suite (it wipes its database and refuses names without "test"); it runs against local Postgres.
 
 ## AI disclosure
-Built with Claude Code. It drafted the code and tests from `PLAN.md`; behaviors I should personally verify are listed in
+Built with Claude Code. It drafted the code, tests, Render/Neon setup and docs from `PLAN.md`; behaviors I should personally verify are listed in
 `OPS.md`. The concurrency test was confirmed to fail when the advisory locks are removed.

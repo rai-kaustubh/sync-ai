@@ -17,8 +17,8 @@ shown to Operations, and the response is deliberately identical to "no such supp
 
 **Known gaps.** No rate limiting or token expiry/rotation endpoint (rotation = rerun seeding with `--rotate`); event/revision
 history is never pruned; supplier matching is exact after trim+casefold (no fuzzy/Unicode normalization); question
-support is the single literal question; no metrics/tracing; Neon deploy and branch rehearsal not yet run from this
-machine (needs account access).
+support is the single literal question; no metrics/tracing; the test suite runs only against local
+Postgres, not Neon; Render free plan sleeps when idle and migrations run at container start (no separate pre-deploy step).
 
 **Next priority.** Per-credential audit log of answers (who asked, which citations) plus token rotation, then metrics on
 status counts.
@@ -30,4 +30,4 @@ the locks makes it fail (two writers for one revision), and `test_retry_duplicat
 not remembered.
 
 **To verify personally before the live round.** Walk one `/events` request through `app/ingest.py`; run the concurrency
-test with and without the locks; confirm no secrets in `git log`/logs; do the Neon rehearsal.
+test with and without the locks; confirm no secrets in `git log`/logs; re-run the Neon branch rehearsal yourself (`neon checkout <name> --create`).
