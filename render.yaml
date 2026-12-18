@@ -4,6 +4,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
+    region: singapore   # keep next to the Neon project (aws-ap-southeast-1); cross-region adds ~200 ms per query
     branch: draft-1
     # Failing readiness (DB down / migrations pending) keeps the previous release serving traffic.
     healthCheckPath: /readyz
