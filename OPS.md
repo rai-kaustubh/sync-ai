@@ -32,5 +32,3 @@ return 409. Test that would catch a mistake there: `test_concurrent_requests_pre
 the locks makes it fail (two writers for one revision), and `test_retry_duplicate_and_conflicts` fails if stale revisions are
 not remembered.
 
-**To verify personally before the live round.** Walk one `/events` request through `app/ingest.py`; run the concurrency
-test with and without the locks; confirm no secrets in `git log`/logs; re-run the Neon branch rehearsal yourself (`neon checkout <name> --create`).
