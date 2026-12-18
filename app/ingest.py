@@ -41,16 +41,19 @@ def ingest(conn: Connection, company: str, event: dict) -> dict:
     _lock(conn, company, "event", event_id)
 
     p_hash = payload_hash(event)
+    
+    # check events table if this event exists for the company (for retries)
     row = conn.execute(
         "SELECT payload_hash, status FROM events WHERE company = %s AND event_id = %s",
         (company, event_id),
     ).fetchone()
-    if row is not None:
+    if row is not None: 
         if bytes(row[0]) != p_hash:
             raise Conflict("event_id_conflict", "event_id was already used with different contents")
         return {"status": "retry", "original_status": row[1]}
 
-    b_hash = business_hash(event)
+    # check for diff event_id with same contents/ diff contents (for duplicate_revision and revision_conflict)
+    b_hash = business_hash(event) # BUSINESS_FIELDS = ("operation", "supplier", "visibility", "excerpt")
     row = conn.execute(
         "SELECT business_hash FROM document_revisions"
         " WHERE company = %s AND document_id = %s AND revision = %s",
