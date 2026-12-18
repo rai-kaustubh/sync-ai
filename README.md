@@ -74,6 +74,33 @@ final state via /answers: {'status': 'answered', 'net_days': 20, 'citations': [{
 highest revision kept: OK
 ```
 
+Same run against the deployed service (Render Singapore -> Neon `production`, pooled connection):
+```
+80 concurrent requests, 20 revisions of one document, 24 threads
+
+  10 x A  original                            HTTP 200 applied
+   3 x A  original                            HTTP 200 duplicate_revision
+   6 x A  original                            HTTP 200 retry
+   1 x A  original                            HTTP 200 stale
+   3 x B  same event_id as A                  HTTP 200 applied
+   1 x B  same event_id as A                  HTTP 200 duplicate_revision
+  14 x B  same event_id as A                  HTTP 200 retry
+   2 x B  same event_id as A                  HTTP 200 stale
+   2 x C  new id, same content                HTTP 200 applied
+  16 x C  new id, same content                HTTP 200 duplicate_revision
+   2 x C  new id, same content                HTTP 200 stale
+  20 x D  new id, other content               HTTP 409 revision_conflict
+
+(Per revision, whichever of A-D arrives first wins; the others must come back retry / duplicate_revision / 409.)
+revisions with more than one writer: 0  ->  OK
+requests that never succeeded after retries: 0
+final state via /answers: {'status': 'answered', 'net_days': 20, 'citations': [{'document_id': 'race-1797603042', 'revision': 20, 'line': 'Payment terms: net 20 days.'}]}
+highest revision kept: OK
+```
+Lesson: the first deploy sat in Render's Oregon region while Neon is in Singapore (`aws-ap-southeast-1`). Each event costs ~8 sequential
+queries, so a request took 2-3 s and racing requests queued on one document lock until Render's proxy returned 502 (no data was
+wrong; retries with the same `event_id` are safe). Pinning `region: singapore` in `render.yaml` cut a request to ~0.2 s and the 502s disappeared.
+
 ## Rollback story
 Migrations are additive and forward-only (a modified applied file is refused by checksum). To stop a bad release: redeploy
 the previous image (the schema is backward compatible with it); data already ingested stays because the schema is not rolled

@@ -15,6 +15,9 @@ latest revision (a newer revision may have replaced it, or withdrawn it), its vi
 shown to Operations, and the response is deliberately identical to "no such supplier"), and whether two documents disagree
 (`conflicting_evidence` lists both rather than picking one).
 
+**Latency / 502s.** Keep the app in the same region as the Neon project (both Singapore here). A cross-region app turned a ~0.2 s request into 2-3 s and
+caused proxy 502s under load; 502 is safe to retry with the same `event_id`. Check Render Settings > Region vs `neon projects get` first.
+
 **Known gaps.** No rate limiting or token expiry/rotation endpoint (rotation = rerun seeding with `--rotate`); event/revision
 history is never pruned; supplier matching is exact after trim+casefold (no fuzzy/Unicode normalization); question
 support is the single literal question; no metrics/tracing; the test suite runs only against local
