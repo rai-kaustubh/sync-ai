@@ -47,6 +47,33 @@ One transaction per request. It takes two transaction-scoped advisory locks, alw
 form. Event row, revision row and document update commit or roll back together; a failed request leaves no trace, so a
 retry is safe.
 
+## Concurrency evidence
+Test: `tests/test_feed.py::test_concurrent_requests_preserve_dedup_and_highest_revision` (threads, real Postgres; fails if the advisory
+locks are removed). Runnable against any deployment: `python scripts/race_demo.py --base-url <url> --env <tokens file>`.
+Local Docker Postgres run (24 threads, 80 requests, 20 revisions of one document, 4 racers per revision):
+```
+80 concurrent requests, 20 revisions of one document, 24 threads
+
+  13 x A  original                            HTTP 200 applied
+   2 x A  original                            HTTP 200 retry
+   1 x A  original                            HTTP 200 stale
+   4 x A  original                            HTTP 409 revision_conflict
+   1 x B  same event_id as A                  HTTP 200 applied
+  14 x B  same event_id as A                  HTTP 200 retry
+   1 x B  same event_id as A                  HTTP 200 stale
+   4 x B  same event_id as A                  HTTP 409 revision_conflict
+  16 x C  new id, same content                HTTP 200 duplicate_revision
+   4 x C  new id, same content                HTTP 409 revision_conflict
+   2 x D  new id, other content               HTTP 200 applied
+   2 x D  new id, other content               HTTP 200 stale
+  16 x D  new id, other content               HTTP 409 revision_conflict
+
+(Per revision, whichever of A-D arrives first wins; the others must come back retry / duplicate_revision / 409.)
+revisions written exactly once: 20 of 20  ->  OK
+final state via /answers: {'status': 'answered', 'net_days': 20, 'citations': [{'document_id': 'race-1797602226', 'revision': 20, 'line': 'Payment terms: net 20 days.'}]}
+highest revision kept: OK
+```
+
 ## Rollback story
 Migrations are additive and forward-only (a modified applied file is refused by checksum). To stop a bad release: redeploy
 the previous image (the schema is backward compatible with it); data already ingested stays because the schema is not rolled
